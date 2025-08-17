@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omnara Agent Terminal - Mock Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            background: #2d2d30;
+            padding: 1rem;
+            border-bottom: 1px solid #474747;
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            color: #cccccc;
+        }
+        
+        .connection-status {
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .status-connected { color: #4ec9b0; }
+        .status-disconnected { color: #f48771; }
+        .status-connecting { color: #dcdcaa; }
+        
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background: #252526;
+            border-right: 1px solid #474747;
+            padding: 1rem;
+        }
+        
+        .sidebar h2 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: #cccccc;
+        }
+        
+        .session-list {
+            list-style: none;
+        }
+        
+        .session-item {
+            padding: 0.5rem;
+            margin-bottom: 0.5rem;
+            background: #2d2d30;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .session-item:hover {
+            background: #37373d;
+        }
+        
+        .session-item.active {
+            background: #094771;
+        }
+        
+        .terminal-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+        }
+        
+        .terminal {
+            flex: 1;
+            background: #1e1e1e;
+            border: 1px solid #474747;
+            border-radius: 4px;
+            padding: 1rem;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .terminal-line {
+            margin-bottom: 2px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .terminal-line.stdout { color: #d4d4d4; }
+        .terminal-line.stderr { color: #f48771; }
+        .terminal-line.prompt { color: #4ec9b0; }
+        .terminal-line.input { color: #dcdcaa; }
+        
+        .input-container {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .terminal-input {
+            flex: 1;
+            background: #2d2d30;
+            border: 1px solid #474747;
+            color: #d4d4d4;
+            padding: 0.5rem;
+            font-family: inherit;
+            font-size: 14px;
+            border-radius: 4px;
+        }
+        
+        .terminal-input:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        
+        .send-button {
+            padding: 0.5rem 1rem;
+            background: #007acc;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.2s;
+        }
+        
+        .send-button:hover {
+            background: #005a9e;
+        }
+        
+        .send-button:disabled {
+            background: #474747;
+            cursor: not-allowed;
+        }
+        
+        .controls {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .control-button {
+            padding: 0.5rem 1rem;
+            background: #2d2d30;
+            color: #cccccc;
+            border: 1px solid #474747;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        
+        .control-button:hover {
+            background: #37373d;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 Omnara Agent Terminal</h1>
+        <div class="connection-status">
+            Status: <span id="status" class="status-disconnected">Disconnected</span>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="sidebar">
+            <h2>Sessions</h2>
+            <ul class="session-list" id="sessionList">
+                <li class="session-item active" data-session="default">
+                    Default Session
+                </li>
+            </ul>
+            <button class="control-button" onclick="createSession()" style="width: 100%; margin-top: 1rem;">
+                + New Session
+            </button>
+        </div>
+        
+        <div class="terminal-container">
+            <div class="terminal" id="terminal">
+                <div class="terminal-line prompt">Welcome to Omnara Agent Terminal</div>
+                <div class="terminal-line">Connecting to agent container...</div>
+            </div>
+            
+            <div class="input-container">
+                <input 
+                    type="text" 
+                    class="terminal-input" 
+                    id="terminalInput" 
+                    placeholder="Type a command and press Enter..."
+                    onkeypress="handleKeyPress(event)"
+                />
+                <button class="send-button" id="sendButton" onclick="sendInput()">
+                    Send
+                </button>
+            </div>
+            
+            <div class="controls">
+                <button class="control-button" onclick="clearTerminal()">Clear</button>
+                <button class="control-button" onclick="reconnect()">Reconnect</button>
+                <button class="control-button" onclick="resizeTerminal()">Resize</button>
+                <button class="control-button" onclick="downloadLog()">Download Log</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WS_URL = 'ws://localhost:8765';  // Agent WebSocket URL
+        const API_URL = 'http://localhost:8000';  // Backend API URL
+        
+        // State
+        let ws = null;
+        let currentSession = 'default';
+        let terminalHistory = [];
+        let commandHistory = [];
+        let historyIndex = -1;
+        
+        // Initialize
+        function init() {
+            connectWebSocket();
+            setupEventListeners();
+        }
+        
+        // WebSocket connection
+        function connectWebSocket() {
+            updateStatus('Connecting...', 'connecting');
+            
+            try {
+                ws = new WebSocket(WS_URL);
+                
+                ws.onopen = () => {
+                    updateStatus('Connected', 'connected');
+                    addLine('Connected to agent container', 'prompt');
+                    
+                    // Create default session
+                    sendMessage({
+                        type: 'session_create',
+                        session_id: currentSession,
+                        payload: {
+                            command: '/bin/bash',  // Or mock_claude.sh
+                            rows: 24,
+                            cols: 80,
+                            env: {
+                                TERM: 'xterm-256color'
+                            }
+                        }
+                    });
+                };
+                
+                ws.onmessage = (event) => {
+                    handleMessage(JSON.parse(event.data));
+                };
+                
+                ws.onerror = (error) => {
+                    updateStatus('Error', 'disconnected');
+                    addLine(`WebSocket error: ${error}`, 'stderr');
+                };
+                
+                ws.onclose = () => {
+                    updateStatus('Disconnected', 'disconnected');
+                    addLine('Connection closed', 'stderr');
+                };
+                
+            } catch (error) {
+                updateStatus('Failed to connect', 'disconnected');
+                addLine(`Connection failed: ${error}`, 'stderr');
+            }
+        }
+        
+        // Handle incoming messages
+        function handleMessage(message) {
+            console.log('Received:', message);
+            
+            switch (message.type) {
+                case 'pty_output':
+                    const output = atob(message.payload.data);
+                    const outputType = message.payload.type || 'stdout';
+                    addLine(output, outputType);
+                    break;
+                    
+                case 'ack':
+                    console.log('Message acknowledged:', message.payload);
+                    break;
+                    
+                case 'error':
+                    addLine(`Error: ${message.payload.error}`, 'stderr');
+                    break;
+                    
+                case 'session_create':
+                    addLine('Session created successfully', 'prompt');
+                    break;
+                    
+                case 'session_attach':
+                    addLine(`Attached to session: ${message.session_id}`, 'prompt');
+                    break;
+            }
+        }
+        
+        // Send message to WebSocket
+        function sendMessage(message) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(message));
+                console.log('Sent:', message);
+            } else {
+                addLine('Not connected. Please reconnect.', 'stderr');
+            }
+        }
+        
+        // Send user input
+        function sendInput() {
+            const input = document.getElementById('terminalInput');
+            const text = input.value;
+            
+            if (!text.trim()) return;
+            
+            // Add to history
+            commandHistory.push(text);
+            historyIndex = commandHistory.length;
+            
+            // Display in terminal
+            addLine(`$ ${text}`, 'input');
+            
+            // Send to PTY
+            sendMessage({
+                type: 'pty_input',
+                session_id: currentSession,
+                payload: {
+                    data: btoa(text + '\n')
+                }
+            });
+            
+            // Clear input
+            input.value = '';
+        }
+        
+        // Add line to terminal
+        function addLine(text, className = 'stdout') {
+            const terminal = document.getElementById('terminal');
+            const line = document.createElement('div');
+            line.className = `terminal-line ${className}`;
+            line.textContent = text;
+            terminal.appendChild(line);
+            terminal.scrollTop = terminal.scrollHeight;
+            
+            // Store in history
+            terminalHistory.push({ text, className, timestamp: new Date() });
+        }
+        
+        // Update connection status
+        function updateStatus(text, status) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = text;
+            statusEl.className = `status-${status}`;
+        }
+        
+        // Event handlers
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendInput();
+            } else if (event.key === 'ArrowUp') {
+                if (historyIndex > 0) {
+                    historyIndex--;
+                    event.target.value = commandHistory[historyIndex];
+                }
+            } else if (event.key === 'ArrowDown') {
+                if (historyIndex < commandHistory.length - 1) {
+                    historyIndex++;
+                    event.target.value = commandHistory[historyIndex];
+                } else {
+                    historyIndex = commandHistory.length;
+                    event.target.value = '';
+                }
+            }
+        }
+        
+        function clearTerminal() {
+            document.getElementById('terminal').innerHTML = '';
+            addLine('Terminal cleared', 'prompt');
+        }
+        
+        function reconnect() {
+            if (ws) {
+                ws.close();
+            }
+            connectWebSocket();
+        }
+        
+        function resizeTerminal() {
+            const rows = prompt('Enter number of rows:', '24');
+            const cols = prompt('Enter number of columns:', '80');
+            
+            if (rows && cols) {
+                sendMessage({
+                    type: 'pty_resize',
+                    session_id: currentSession,
+                    payload: {
+                        rows: parseInt(rows),
+                        cols: parseInt(cols)
+                    }
+                });
+                addLine(`Terminal resized to ${rows}x${cols}`, 'prompt');
+            }
+        }
+        
+        function createSession() {
+            const sessionId = prompt('Enter session ID:', `session-${Date.now()}`);
+            if (!sessionId) return;
+            
+            // Add to sidebar
+            const sessionList = document.getElementById('sessionList');
+            const item = document.createElement('li');
+            item.className = 'session-item';
+            item.dataset.session = sessionId;
+            item.textContent = sessionId;
+            item.onclick = () => switchSession(sessionId);
+            sessionList.appendChild(item);
+            
+            // Create session
+            sendMessage({
+                type: 'session_create',
+                session_id: sessionId,
+                payload: {
+                    command: '/bin/bash',
+                    rows: 24,
+                    cols: 80
+                }
+            });
+            
+            switchSession(sessionId);
+        }
+        
+        function switchSession(sessionId) {
+            // Update UI
+            document.querySelectorAll('.session-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.session === sessionId);
+            });
+            
+            // Detach from current session
+            if (currentSession && currentSession !== sessionId) {
+                sendMessage({
+                    type: 'session_detach',
+                    session_id: currentSession,
+                    payload: {}
+                });
+            }
+            
+            // Attach to new session
+            currentSession = sessionId;
+            clearTerminal();
+            addLine(`Switching to session: ${sessionId}`, 'prompt');
+            
+            sendMessage({
+                type: 'session_attach',
+                session_id: sessionId,
+                payload: {}
+            });
+        }
+        
+        function downloadLog() {
+            const content = terminalHistory.map(entry => 
+                `[${entry.timestamp.toISOString()}] ${entry.text}`
+            ).join('\n');
+            
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `terminal-log-${Date.now()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function setupEventListeners() {
+            // Focus input on page load
+            document.getElementById('terminalInput').focus();
+            
+            // Click terminal to focus input
+            document.getElementById('terminal').addEventListener('click', () => {
+                document.getElementById('terminalInput').focus();
+            });
+        }
+        
+        // Start
+        init();
+    </script>
+</body>
+</html>

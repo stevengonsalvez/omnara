@@ -1,0 +1,196 @@
+# ABOUTME: Docker Compose configuration for containerized AI agents
+# This file extends the main docker-compose.yml with agent services
+
+version: '3.8'
+
+services:
+  # Base agent image build service (not run directly)
+  agent-base:
+    build:
+      context: .
+      dockerfile: ./agents/base/Dockerfile
+    image: omnara-agent-base:latest
+    profiles: ["build-only"]
+
+  # Claude AI Agent
+  agent-claude:
+    build:
+      context: .
+      dockerfile: ./agents/claude/Dockerfile
+      args:
+        BASE_IMAGE: omnara-agent-base:latest
+    container_name: omnara-agent-claude
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    environment:
+      # Omnara configuration
+      OMNARA_API_KEY: ${CLAUDE_AGENT_API_KEY}
+      OMNARA_API_URL: http://mcp-server:8080
+      OMNARA_AGENT_INSTANCE_ID: ${CLAUDE_AGENT_INSTANCE_ID:-}
+      OMNARA_WORKSPACE: /workspace
+      OMNARA_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Claude-specific configuration
+      CLAUDE_MODE: ${CLAUDE_MODE:-wrapper}  # 'wrapper' or 'interactive'
+      CLAUDE_CONFIG: ${CLAUDE_CONFIG:-}
+      
+      # Container configuration
+      PYTHONUNBUFFERED: 1
+    volumes:
+      # Workspace for code/projects
+      - ${WORKSPACE_PATH:-./workspace}:/workspace
+      
+      # Claude configuration persistence
+      - claude-config:/home/agent/.claude
+      
+      # Omnara logs
+      - claude-logs:/home/agent/.omnara
+      
+      # Optional: Mount local Omnara SDK for development
+      # - ./omnara:/workspace/omnara-sdk:ro
+    networks:
+      - omnara-network
+    restart: unless-stopped
+    profiles: ["agents", "claude"]
+    healthcheck:
+      test: ["CMD", "python", "/home/agent/health_check_claude.py"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # AMP AI Agent
+  agent-amp:
+    build:
+      context: .
+      dockerfile: ./agents/amp/Dockerfile
+      args:
+        BASE_IMAGE: omnara-agent-base:latest
+    container_name: omnara-agent-amp
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    environment:
+      # Omnara configuration
+      OMNARA_API_KEY: ${AMP_AGENT_API_KEY}
+      OMNARA_API_URL: http://mcp-server:8080
+      OMNARA_AGENT_INSTANCE_ID: ${AMP_AGENT_INSTANCE_ID:-}
+      OMNARA_WORKSPACE: /workspace
+      OMNARA_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # AMP-specific configuration
+      AMP_MODE: ${AMP_MODE:-wrapper}  # 'wrapper' or 'interactive'
+      AMP_CONFIG: ${AMP_CONFIG:-}
+      
+      # Container configuration
+      PYTHONUNBUFFERED: 1
+      TERM: xterm-256color
+    volumes:
+      # Workspace for code/projects
+      - ${WORKSPACE_PATH:-./workspace}:/workspace
+      
+      # AMP configuration persistence
+      - amp-config:/home/agent/.config/amp
+      - amp-cache:/home/agent/.cache/amp
+      
+      # Omnara logs
+      - amp-logs:/home/agent/.omnara
+      
+      # Optional: Mount local Omnara SDK for development
+      # - ./omnara:/workspace/omnara-sdk:ro
+    networks:
+      - omnara-network
+    restart: unless-stopped
+    profiles: ["agents", "amp"]
+    healthcheck:
+      test: ["CMD", "python", "/home/agent/health_check_amp.py"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # Custom agent template (example)
+  agent-custom:
+    build:
+      context: .
+      dockerfile: ./agents/custom-template/Dockerfile
+      args:
+        BASE_IMAGE: omnara-agent-base:latest
+    container_name: omnara-agent-custom
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    environment:
+      OMNARA_API_KEY: ${CUSTOM_AGENT_API_KEY}
+      OMNARA_API_URL: http://mcp-server:8080
+      OMNARA_AGENT_INSTANCE_ID: ${CUSTOM_AGENT_INSTANCE_ID:-}
+      OMNARA_WORKSPACE: /workspace
+      OMNARA_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OMNARA_AGENT_TYPE: custom
+      PYTHONUNBUFFERED: 1
+    volumes:
+      - ${WORKSPACE_PATH:-./workspace}:/workspace
+      - custom-config:/home/agent/.config
+      - custom-logs:/home/agent/.omnara
+    networks:
+      - omnara-network
+    restart: unless-stopped
+    profiles: ["agents", "custom"]
+
+  # Agent orchestrator (manages multiple agents)
+  agent-orchestrator:
+    build:
+      context: .
+      dockerfile: ./agents/orchestrator/Dockerfile
+    container_name: omnara-agent-orchestrator
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      OMNARA_API_URL: http://mcp-server:8080
+      DATABASE_URL: postgresql://agent_user:agent_password@postgres:5432/agent_dashboard
+      ORCHESTRATOR_MODE: ${ORCHESTRATOR_MODE:-auto}  # 'auto', 'manual', 'scheduled'
+      MAX_CONCURRENT_AGENTS: ${MAX_CONCURRENT_AGENTS:-5}
+      PYTHONUNBUFFERED: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro  # For managing other containers
+      - orchestrator-data:/home/agent/data
+    networks:
+      - omnara-network
+    restart: unless-stopped
+    profiles: ["orchestrator"]
+
+# Additional networks (extends main docker-compose.yml)
+networks:
+  omnara-network:
+    external: false
+    name: omnara-network
+
+# Named volumes for agent data persistence
+volumes:
+  # Claude agent volumes
+  claude-config:
+    name: omnara-claude-config
+  claude-logs:
+    name: omnara-claude-logs
+  
+  # AMP agent volumes
+  amp-config:
+    name: omnara-amp-config
+  amp-cache:
+    name: omnara-amp-cache
+  amp-logs:
+    name: omnara-amp-logs
+  
+  # Custom agent volumes
+  custom-config:
+    name: omnara-custom-config
+  custom-logs:
+    name: omnara-custom-logs
+  
+  # Orchestrator volume
+  orchestrator-data:
+    name: omnara-orchestrator-data

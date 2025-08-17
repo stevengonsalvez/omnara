@@ -1,0 +1,30 @@
+# ABOUTME: Additional Python dependencies specific to Claude agent
+# These are installed on top of the base requirements
+
+# Terminal and PTY handling for Claude CLI interaction
+ptyprocess>=0.7.0
+pexpect>=4.9.0
+termcolor>=2.4.0
+
+# Session management
+filelock>=3.13.0
+watchdog>=3.0.0
+
+# Enhanced async support for bidirectional communication
+asyncio-mqtt>=0.16.2
+websockets>=12.0
+
+# Claude-specific parsing
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
+
+# Rate limiting and retry logic
+tenacity>=8.2.3
+backoff>=2.2.1
+
+# Metrics and monitoring
+prometheus-client>=0.19.0
+
+# Configuration management
+pyyaml>=6.0.1
+toml>=0.10.2

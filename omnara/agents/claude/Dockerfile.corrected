@@ -1,0 +1,57 @@
+# ABOUTME: Corrected Docker image for Claude AI agent with ACTUAL Claude CLI installation
+# This shows how to properly install and wrap the real Claude CLI tool
+
+FROM omnara-agent-base:latest
+
+# Switch to root for installations
+USER root
+
+# Install Node.js and npm (Claude CLI is distributed via npm)
+RUN apt-get update && apt-get install -y \
+    curl \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install the ACTUAL Claude CLI from npm
+# Note: This is the publicly available Claude CLI from Anthropic
+RUN npm install -g @anthropic-ai/claude-cli
+
+# Alternative: If Claude CLI is distributed differently in your org
+# COPY claude-cli-binary /usr/local/bin/claude
+# RUN chmod +x /usr/local/bin/claude
+
+# Switch back to agent user
+USER agent
+WORKDIR /home/agent
+
+# Copy Python dependencies
+COPY --chown=agent:agent requirements-claude.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements-claude.txt
+
+# Copy the ACTUAL wrapper that will wrap the REAL Claude CLI
+COPY --chown=agent:agent integrations/cli_wrappers/claude_code/claude_wrapper_v3.py /home/agent/claude_wrapper.py
+COPY --chown=agent:agent integrations/cli_wrappers/claude_code/session_reset_handler.py /home/agent/
+
+# Create necessary directories
+RUN mkdir -p /home/agent/.claude/projects \
+    /home/agent/.claude/logs \
+    /home/agent/.omnara/claude_wrapper
+
+# Environment variables
+ENV CLAUDE_LOG_DIR="/home/agent/.claude/logs"
+ENV OMNARA_AGENT_TYPE="claude"
+ENV PATH="/home/agent/.npm-global/bin:$PATH"
+
+# The startup script that will run the PTY-wrapped Claude
+COPY --chown=agent:agent start_claude_wrapped.sh /home/agent/
+RUN chmod +x /home/agent/start_claude_wrapped.sh
+
+# Health check
+COPY --chown=agent:agent health_check_claude.py /home/agent/
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python /home/agent/health_check_claude.py || exit 1
+
+# This is the key: We run the Python wrapper which creates a PTY 
+# and runs the ACTUAL Claude CLI inside that PTY
+CMD ["/home/agent/start_claude_wrapped.sh"]

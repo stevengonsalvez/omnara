@@ -1,0 +1,38 @@
+# ABOUTME: Base Python dependencies for all Omnara AI agents
+# Common packages needed by all agent types
+
+# Omnara SDK (assuming it will be published to PyPI, otherwise use git+https)
+# For now, we'll install from local source
+omnara @ file:///workspace/omnara-sdk
+
+# Async support
+asyncio
+aiohttp>=3.9.0
+aiofiles>=23.2.1
+
+# HTTP client
+requests>=2.31.0
+urllib3>=2.1.0
+
+# Configuration and environment
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# Logging and monitoring
+structlog>=24.1.0
+prometheus-client>=0.19.0
+
+# Process management
+psutil>=5.9.0
+
+# Terminal handling (for CLI wrappers)
+ptyprocess>=0.7.0
+pexpect>=4.9.0
+
+# JSON handling
+orjson>=3.9.0
+
+# Utilities
+click>=8.1.0
+rich>=13.7.0
